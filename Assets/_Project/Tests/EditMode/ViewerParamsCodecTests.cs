@@ -130,6 +130,37 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void UnknownLengthDelimitedFieldIsSkippedWithoutLosingCursor()
+        {
+            var unknown = new byte[] { (9 << 3) | 2, 2, 0xff, 0xff };
+            Assert.IsTrue(ViewerParamsCodec.TryDecode(unknown.Concat(k_CardboardV1Bytes).ToArray(), out var viewer));
+            AssertMatchesCardboardV1(viewer);
+        }
+
+        [Test]
+        public void RejectsTruncatedUnknownFixedField()
+        {
+            var truncated = k_CardboardV1Bytes.Concat(new byte[] { (9 << 3) | 5, 1 }).ToArray();
+            Assert.IsFalse(ViewerParamsCodec.TryDecode(truncated, out _));
+        }
+
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void RejectsNonfiniteOpticalDistance(float value)
+        {
+            var malformed = k_CardboardV1Bytes.Concat(new byte[] { (3 << 3) | 5 })
+                .Concat(BitConverter.GetBytes(value)).ToArray();
+            Assert.IsFalse(ViewerParamsCodec.TryDecode(malformed, out _));
+        }
+
+        [Test]
+        public void NullInputDoesNotCrash()
+        {
+            Assert.IsFalse(ViewerParamsCodec.TryDecode(null, out _));
+            Assert.IsFalse(ViewerParamsCodec.TryDecodeUrl(null, out _));
+        }
+
+        [Test]
         public void RejectsConfigUrlWithoutParams()
         {
             Assert.IsFalse(ViewerParamsCodec.TryDecodeUrl("https://google.com/cardboard/cfg", out _));

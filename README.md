@@ -203,6 +203,17 @@ EditMode tests cover the parts that don't need a device: lens distortion and vie
 sensor and pose fusion, the camera clock, hand geometry, pinch detection, depth sampling and palm
 calibration, floor picking, passthrough, gaze pointing and anchoring.
 
+The pure viewer-parameter and Drive-link parsers can also be exercised without Unity or a device
+using the standalone .NET 10 SDK check (run by GitHub Actions):
+
+```sh
+dotnet run --project Tools/ParserChecks/ParserChecks.csproj
+```
+
+It compiles the actual parser source, checks known valid viewer profiles, rejects malformed inputs,
+and exercises deterministic random payload and URL cases. It does not replace the full Unity
+EditMode suite or physical headset/device testing.
+
 ## How it's built
 
 Only one XR loader can run at a time, and AR Foundation's (ARCore, ARKit) is the one that provides

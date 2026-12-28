@@ -20,6 +20,8 @@ namespace CardboardXR.Stereo
         // Like the SDK: add https to scheme-less URLs and upgrade http to https.
         public static string NormalizeUrl(string url)
         {
+            if (string.IsNullOrWhiteSpace(url))
+                return "";
             url = url.Trim();
             if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
                 return "https://" + url.Substring("http://".Length);
@@ -68,6 +70,9 @@ namespace CardboardXR.Stereo
 
         public static bool TryDecode(byte[] data, out ViewerParams viewer)
         {
+            viewer = null;
+            if (data == null || data.Length == 0)
+                return false;
             viewer = new ViewerParams();
             var fieldOfView = new List<float>();
             var coefficients = new List<float>();
@@ -78,7 +83,10 @@ namespace CardboardXR.Stereo
                 while (position < data.Length)
                 {
                     var key = ReadVarint(data, ref position);
-                    var field = (int)(key >> 3);
+                    var fieldNumber = key >> 3;
+                    if (fieldNumber == 0 || fieldNumber > 0x1FFFFFFFul)
+                        throw new FormatException("Invalid protobuf field number.");
+                    var field = (int)fieldNumber;
                     var wireType = (int)(key & 7);
                     switch (field, wireType)
                     {
@@ -110,10 +118,16 @@ namespace CardboardXR.Stereo
                             coefficients.Add(ReadFloat(data, ref position));
                             break;
                         case (11, k_WireVarint):
-                            viewer.verticalAlignment = (ViewerParams.VerticalAlignment)ReadVarint(data, ref position);
+                            var alignment = ReadVarint(data, ref position);
+                            if (alignment > (ulong)ViewerParams.VerticalAlignment.Top)
+                                throw new FormatException("Unsupported vertical alignment.");
+                            viewer.verticalAlignment = (ViewerParams.VerticalAlignment)alignment;
                             break;
                         case (12, k_WireVarint):
-                            viewer.primaryButton = (ViewerParams.ButtonType)ReadVarint(data, ref position);
+                            var button = ReadVarint(data, ref position);
+                            if (button > (ulong)ViewerParams.ButtonType.IndirectTouch)
+                                throw new FormatException("Unsupported primary button.");
+                            viewer.primaryButton = (ViewerParams.ButtonType)button;
                             break;
                         default:
                             SkipField(data, ref position, wireType);
@@ -127,8 +141,16 @@ namespace CardboardXR.Stereo
                 return false;
             }
 
-            // The fields distortion rendering can't work without.
-            if (fieldOfView.Count != 4 || viewer.screenToLensDistance <= 0f || viewer.interLensDistance <= 0f)
+            // Reject invalid calibration rather than feeding nonfinite or singular
+            // values into the projection matrices and distortion mesh.
+            if (fieldOfView.Count != 4 ||
+                !IsFinite(viewer.screenToLensDistance) || viewer.screenToLensDistance <= 0f ||
+                !IsFinite(viewer.interLensDistance) || viewer.interLensDistance <= 0f ||
+                !IsFinite(viewer.trayToLensDistance) || viewer.trayToLensDistance < 0f ||
+                fieldOfView.Exists(angle => !IsFinite(angle) || angle <= 0f || angle >= 90f) ||
+                coefficients.Exists(coefficient => !IsFinite(coefficient)) ||
+                !Enum.IsDefined(typeof(ViewerParams.VerticalAlignment), viewer.verticalAlignment) ||
+                !Enum.IsDefined(typeof(ViewerParams.ButtonType), viewer.primaryButton))
             {
                 viewer = null;
                 return false;
@@ -138,6 +160,8 @@ namespace CardboardXR.Stereo
             viewer.distortionCoefficients = coefficients.ToArray();
             return true;
         }
+
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         static byte[] DecodeBase64Url(string value)
         {
@@ -159,6 +183,8 @@ namespace CardboardXR.Stereo
             for (var shift = 0; shift < 64; shift += 7)
             {
                 var b = data[position++];
+                if (shift == 63 && (b & 0xfe) != 0)
+                    throw new FormatException("Varint overflows 64 bits.");
                 value |= (ulong)(b & 0x7f) << shift;
                 if ((b & 0x80) == 0)
                     return value;
@@ -168,12 +194,17 @@ namespace CardboardXR.Stereo
 
         static float ReadFloat(byte[] data, ref int position)
         {
-            if (position + 4 > data.Length)
-                throw new IndexOutOfRangeException();
+            RequireRemaining(data, position, 4);
             // Protobuf fixed32 values are little-endian.
             var bits = data[position] | data[position + 1] << 8 | data[position + 2] << 16 | data[position + 3] << 24;
             position += 4;
             return BitConverter.Int32BitsToSingle(bits);
+        }
+
+        static void RequireRemaining(byte[] data, int position, int length)
+        {
+            if (position < 0 || length < 0 || length > data.Length - position)
+                throw new FormatException("Field runs past the end of the data.");
         }
 
         // A length-delimited field's length, checked against what's left: a QR code's data comes from
@@ -197,6 +228,8 @@ namespace CardboardXR.Stereo
         static void ReadPackedFloats(byte[] data, ref int position, List<float> values)
         {
             var length = ReadLength(data, ref position);
+            if (length % 4 != 0)
+                throw new FormatException("Packed float field length is not a multiple of four.");
             var end = position + length;
             while (position < end)
                 values.Add(ReadFloat(data, ref position));
@@ -210,12 +243,17 @@ namespace CardboardXR.Stereo
                     ReadVarint(data, ref position);
                     break;
                 case k_WireFixed64:
+                    RequireRemaining(data, position, 8);
                     position += 8;
                     break;
                 case k_WireLengthDelimited:
-                    position += ReadLength(data, ref position);
+                    // Do not combine this with +=: ReadLength advances position
+                    // over the varint prefix before the payload is skipped.
+                    var length = ReadLength(data, ref position);
+                    position += length;
                     break;
                 case k_WireFixed32:
+                    RequireRemaining(data, position, 4);
                     position += 4;
                     break;
                 default:

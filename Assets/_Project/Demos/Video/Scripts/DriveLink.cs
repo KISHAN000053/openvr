@@ -1,3 +1,4 @@
+using System;
 using System.Text.RegularExpressions;
 
 namespace CardboardXR.Demos.Video
@@ -7,19 +8,27 @@ namespace CardboardXR.Demos.Video
     // saying it can't scan them for viruses. The file must be shared as "anyone with the link".
     public static class DriveLink
     {
-        static readonly Regex k_PathId = new(@"/(?:file/)?d/([A-Za-z0-9_-]{10,})");
-        static readonly Regex k_QueryId = new(@"[?&]id=([A-Za-z0-9_-]{10,})");
+        static readonly Regex k_PathId = new(@"^/(?:file/)?d/([A-Za-z0-9_-]{10,})(?:/|$)");
+        static readonly Regex k_QueryId = new(@"(?:^\?|&)id=([A-Za-z0-9_-]{10,})(?:&|$)");
 
         // Handles drive.google.com/file/d/<id>/view, open?id=<id>, uc?id=<id> and
         // drive.usercontent.google.com/download?id=<id>.
         public static bool TryGetFileId(string url, out string id)
         {
             id = null;
-            if (string.IsNullOrWhiteSpace(url) || !url.Contains("google.com"))
+            if (string.IsNullOrWhiteSpace(url))
                 return false;
-            var match = k_PathId.Match(url);
+            url = url.Trim();
+            if (!url.Contains("://"))
+                url = "https://" + url;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp) ||
+                (uri.Host != "drive.google.com" && uri.Host != "drive.usercontent.google.com") ||
+                !string.IsNullOrEmpty(uri.UserInfo))
+                return false;
+            var match = k_PathId.Match(uri.AbsolutePath);
             if (!match.Success)
-                match = k_QueryId.Match(url);
+                match = k_QueryId.Match(uri.Query);
             if (!match.Success)
                 return false;
             id = match.Groups[1].Value;
