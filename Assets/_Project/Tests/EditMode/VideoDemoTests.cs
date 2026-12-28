@@ -56,6 +56,10 @@ namespace CardboardXR.Stereo.Tests
 
         [TestCase("https://www.youtube.com/watch?v=abcdefghijk")]
         [TestCase("https://drive.google.com/drive/folders")]
+        [TestCase("https://drive.google.com.example.invalid/file/d/TestFileId_123/view")]
+        [TestCase("https://example.invalid/?next=https://drive.google.com/file/d/TestFileId_123/view")]
+        [TestCase("https://drive.google.com/open?id=TestFileId_123!bad")]
+        [TestCase("https://drive.google.com/open#id=TestFileId_123?x=1&id=OtherFileId123")]
         [TestCase("")]
         public void OtherLinksAreNotDriveFiles(string url)
         {
