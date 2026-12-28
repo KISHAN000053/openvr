@@ -41,6 +41,24 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void ZeroDirectionReturnsIdentity()
+        {
+            var rotation = Rotation.RotateInto(Vector3d.Zero, new Vector3d(1, 2, 3));
+            Assert.AreEqual(1, rotation.w);
+            Assert.IsTrue(rotation.IsValid);
+        }
+
+        [Test]
+        public void InvalidLowpassSampleDoesNotCorruptFilter()
+        {
+            var filter = new LowpassFilter(1.0);
+            filter.AddSample(new Vector3d(1, 0, 0), 100_000_000);
+            filter.AddSample(new Vector3d(double.NaN, 0, 0), 200_000_000);
+            Assert.AreEqual(1, filter.FilteredData.x);
+            Assert.AreEqual(100_000_000, filter.MostRecentTimestampNs);
+        }
+
+        [Test]
         public void ProductAppliesTheRightRotationFirst()
         {
             var a = Rotation.FromAxisAndAngle(new Vector3d(0, 1, 0), 0.4);
@@ -171,6 +189,30 @@ namespace CardboardXR.Stereo.Tests
             Assert.AreEqual(bias.x, fusion.GyroscopeBias.x, 1e-4);
             Assert.AreEqual(bias.y, fusion.GyroscopeBias.y, 1e-4);
             Assert.AreEqual(bias.z, fusion.GyroscopeBias.z, 1e-4);
+        }
+
+        [Test]
+        public void InvalidGravityDoesNotInitializeAndValidGravityStillDoes()
+        {
+            var fusion = new SensorFusionEkf();
+            fusion.ProcessAccelerometerSample(Sample(1, Vector3d.Zero));
+            fusion.ProcessAccelerometerSample(Sample(2, new Vector3d(double.NaN, 0, 0)));
+            Assert.IsFalse(fusion.IsAlignedWithGravity);
+            fusion.ProcessAccelerometerSample(Sample(3, new Vector3d(0, 0, k_Gravity)));
+            Assert.IsTrue(fusion.IsAlignedWithGravity);
+            Assert.IsTrue(fusion.SensorFromStart.IsValid);
+        }
+
+        [Test]
+        public void InvalidGyroscopeDoesNotCorruptPose()
+        {
+            var fusion = new SensorFusionEkf();
+            fusion.ProcessAccelerometerSample(Sample(1, new Vector3d(0, 0, k_Gravity)));
+            fusion.ProcessGyroscopeSample(Sample(10_000_000, new Vector3d(0, 0, 1)));
+            fusion.ProcessGyroscopeSample(Sample(20_000_000, new Vector3d(double.NaN, 0, 0)));
+            fusion.ProcessGyroscopeSample(Sample(30_000_000, new Vector3d(0, 0, 1)));
+            Assert.IsTrue(fusion.SensorFromStart.IsValid);
+            Assert.IsTrue(fusion.PredictRotation(40_000_000).IsValid);
         }
 
         [Test]

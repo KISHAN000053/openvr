@@ -61,6 +61,10 @@ namespace CardboardXR.Tracking
         // upInSensor: the vertical in the gyroscope's frame at timeNs.
         public void AddSample(long timeNs, double headingDifference, Vector3d upInSensor)
         {
+            if (double.IsNaN(headingDifference) || double.IsInfinity(headingDifference) ||
+                !upInSensor.HasFiniteNorm || upInSensor.LengthSquared == 0)
+                return;
+            headingDifference = Wrap(headingDifference);
             if (m_Window.Count == 0)
             {
                 m_WindowStartNs = timeNs;
@@ -115,9 +119,12 @@ namespace CardboardXR.Tracking
 
         static double Wrap(double radians)
         {
-            while (radians > Math.PI)
+            // Remainder bounds work even for unusually large finite angles;
+            // subtraction loops can fail to make progress at large magnitudes.
+            radians %= 2 * Math.PI;
+            if (radians > Math.PI)
                 radians -= 2 * Math.PI;
-            while (radians <= -Math.PI)
+            if (radians <= -Math.PI)
                 radians += 2 * Math.PI;
             return radians;
         }

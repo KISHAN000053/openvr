@@ -103,6 +103,8 @@ namespace CardboardXR.Tracking
         // latest state are ignored.
         public void AddAcceleration(long timeNs, Vector3d acceleration)
         {
+            if (!acceleration.HasFiniteNorm)
+                return;
             if (!IsInitialized)
             {
                 if (m_Pending.Count > 0 && timeNs <= m_Pending[m_Pending.Count - 1].timeNs)
@@ -137,6 +139,11 @@ namespace CardboardXR.Tracking
         // false if it was dropped or rejected as a jump.
         public bool AddPosition(long timeNs, Vector3d position)
         {
+            if (!position.HasFiniteNorm)
+            {
+                DroppedPositions++;
+                return false;
+            }
             if (!IsInitialized)
             {
                 Initialize(timeNs, position);
@@ -182,6 +189,8 @@ namespace CardboardXR.Tracking
         // so far, unless it may be part of what went wrong.
         public void Relocate(long timeNs, Vector3d position, bool keepBias = true)
         {
+            if (!position.HasFiniteNorm)
+                return;
             if (!IsInitialized)
             {
                 Initialize(timeNs, position);

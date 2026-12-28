@@ -44,6 +44,10 @@ namespace CardboardXR.Tracking
 
         public double Length => Math.Sqrt(LengthSquared);
 
+        // Checking the squared norm catches NaN/Infinity components AND finite
+        // inputs so large that subsequent vector math would overflow.
+        public bool HasFiniteNorm => !double.IsNaN(LengthSquared) && !double.IsInfinity(LengthSquared);
+
         // The unit vector, or zero for a zero vector.
         public Vector3d Normalized
         {

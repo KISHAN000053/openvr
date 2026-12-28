@@ -97,6 +97,8 @@ namespace CardboardXR.Tracking
 
         public void ProcessGyroscopeSample(SensorSample sample)
         {
+            if (!sample.data.HasFiniteNorm)
+                return;
             if (m_ResetWithNextAccelerometerSample)
                 return;
             // Drop samples that aren't newer than the last one.
@@ -144,6 +146,10 @@ namespace CardboardXR.Tracking
 
         public void ProcessAccelerometerSample(SensorSample sample)
         {
+            // A zero/free-fall reading does not establish a gravity direction.
+            // Invalid samples must not consume the pending reset or poison covariance.
+            if (!sample.data.HasFiniteNorm || sample.data.LengthSquared <= k_Epsilon)
+                return;
             if (m_AccelerometerTimestampNs >= sample.sensorTimestampNs)
                 return;
 

@@ -54,9 +54,15 @@ namespace CardboardXR.Tracking
         // reference and tracked are the object's rotation in each space at timeNs.
         public void AddSample(long timeNs, Rotation reference, Rotation tracked)
         {
+            if (!reference.IsValid || !tracked.IsValid)
+            {
+                Rejected++;
+                return;
+            }
             // The rotation from tracked space to reference space, ideally a turn around y.
             var forward = reference * tracked.Inverse * new Vector3d(0, 0, 1);
-            if (Math.Sqrt(forward.x * forward.x + forward.z * forward.z) < k_MinHorizontalForward)
+            if (!forward.HasFiniteNorm ||
+                Math.Sqrt(forward.x * forward.x + forward.z * forward.z) < k_MinHorizontalForward)
             {
                 Rejected++;
                 return;
