@@ -302,15 +302,19 @@ namespace CardboardXR.Stereo
             // skipped the learned bias, so the drift estimator, whose loop that closes, wound up.
             if (device == m_Gyro && m_Gyro.angularVelocity.ReadValueFromEvent(eventPtr, out var angularVelocity))
             {
-                RecordGyroSample(eventPtr.time);
                 var rate = ToVector3d(angularVelocity) - ExternalGyroscopeBias;
+                if (!rate.HasFiniteNorm)
+                    return;
+                RecordGyroSample(eventPtr.time);
                 m_Fusion.ProcessGyroscopeSample(new SensorSample(timeNs, timeNs, rate));
                 RecordRotation(timeNs);
             }
             else if (device == m_Accelerometer && m_Accelerometer.acceleration.ReadValueFromEvent(eventPtr, out var acceleration))
             {
-                m_AccelerometerSamples++;
                 var data = ToVector3d(acceleration) * -k_StandardGravity;
+                if (!data.HasFiniteNorm)
+                    return;
+                m_AccelerometerSamples++;
                 m_Fusion.ProcessAccelerometerSample(new SensorSample(timeNs, timeNs, data));
                 ReportLinearAcceleration(timeNs, data);
             }
@@ -329,6 +333,8 @@ namespace CardboardXR.Stereo
                     var data = PhoneToScreen(new Vector3d(sample.x, sample.y, sample.z));
                     if (sample.type == NativeImu.Gyroscope)
                         data -= ExternalGyroscopeBias;
+                    if (!data.HasFiniteNorm)
+                        continue;
                     var fusionSample = new SensorSample(sample.timestampNs, sample.timestampNs, data);
                     if (sample.type == NativeImu.Gyroscope)
                     {

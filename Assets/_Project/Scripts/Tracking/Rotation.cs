@@ -22,6 +22,15 @@ namespace CardboardXR.Tracking
 
         public static Rotation Identity => new(0, 0, 0, 1);
 
+        public bool IsValid
+        {
+            get
+            {
+                var norm = x * x + y * y + z * z + w * w;
+                return norm > 0 && !double.IsInfinity(norm);
+            }
+        }
+
         // Normalizes the quaternion, like the SDK's SetQuaternion.
         public static Rotation FromQuaternion(double x, double y, double z, double w)
         {
@@ -66,6 +75,8 @@ namespace CardboardXR.Tracking
             const double tolerance = 2.220446049250313e-16 * 100;
             // http://lolengine.net/blog/2014/02/24/quaternion-from-two-vectors-final
             var normProduct = Math.Sqrt(from.LengthSquared * to.LengthSquared);
+            if (!(normProduct > 0) || double.IsInfinity(normProduct))
+                return Identity;
             var realPart = normProduct + Vector3d.Dot(from, to);
             Vector3d w;
             if (realPart < tolerance * normProduct)

@@ -29,6 +29,8 @@ namespace CardboardXR.Tracking
 
         public void AddWeightedSample(Vector3d sample, long timestampNs, double weight)
         {
+            if (!sample.HasFiniteNorm || double.IsNaN(weight) || double.IsInfinity(weight) || weight < 0)
+                return;
             if (!IsInitialized)
             {
                 m_FilteredData = sample;
@@ -38,10 +40,7 @@ namespace CardboardXR.Tracking
             }
 
             if (timestampNs < MostRecentTimestampNs)
-            {
-                MostRecentTimestampNs = timestampNs;
                 return;
-            }
 
             var deltaS = (timestampNs - MostRecentTimestampNs) * k_SecondsFromNanoseconds;
             if (deltaS <= k_MinTimestepS || deltaS > k_MaxTimestepS)

@@ -208,10 +208,13 @@ using the standalone .NET 10 SDK check (run by GitHub Actions):
 
 ```sh
 dotnet run --project Tools/ParserChecks/ParserChecks.csproj
+dotnet run --project Tools/TrackingChecks/TrackingChecks.csproj
 ```
 
 It compiles the actual parser source, checks known valid viewer profiles, rejects malformed inputs,
-and exercises deterministic random payload and URL cases. It does not replace the full Unity
+and exercises deterministic random payload and URL cases. The tracking check runs the actual pure
+fusion code against synthetic valid/invalid IMU and delayed position traces; it requires no sensor.
+These checks do not replace the full Unity
 EditMode suite or physical headset/device testing.
 
 ## How it's built

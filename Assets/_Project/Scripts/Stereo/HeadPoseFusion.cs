@@ -276,7 +276,8 @@ namespace CardboardXR.Stereo
 
         void ConsumeArPose(long nowNs)
         {
-            if (!m_ArPose.TryGetLatest(out var sample) || sample.timestampNs <= m_LastArTimestampNs)
+            if (!m_ArPose.TryGetLatest(out var sample) || sample.timestampNs <= m_LastArTimestampNs ||
+                !ToVector3d(sample.position).HasFiniteNorm || !ToRotation(sample.rotation).IsValid)
             {
                 if (m_Tracking && nowNs - m_LastArArrivalNs > k_TrackingTimeoutNs)
                     LoseTracking();

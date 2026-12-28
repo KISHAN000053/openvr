@@ -1,4 +1,4 @@
-name: Pure parser checks
+name: Pure logic checks
 on:
   push:
   pull_request:
@@ -14,3 +14,5 @@ jobs:
         with:
           dotnet-version: '10.0.405'
       - run: dotnet run --project Tools/ParserChecks/ParserChecks.csproj
+      - run: dotnet run --project Tools/TrackingChecks/TrackingChecks.csproj
+      - run: timeout 5s dotnet Tools/TrackingChecks/bin/Debug/net10.0/TrackingChecks.dll --infinity-wrap
